@@ -289,7 +289,33 @@ tailwind.config = {
             </div>
           </div>
           <div><label for="notes" class="block text-sm font-bold mb-2">Observaciones o recomendaciones adicionales</label><textarea id="notes" rows="4" class="field resize-y" placeholder="Adaptaciones, accesibilidad, hidratación, protección solar, acompañamiento..."></textarea></div>
-          <div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed"><strong>Recordatorio profesional:</strong> individualiza la recomendación según situación clínica, preferencias, capacidad funcional, accesibilidad, meteorología y posibles riesgos. Esta herramienta no sustituye el juicio clínico.</div>
+          <details class="rounded-2xl border border-sage-200 bg-sage-100/40 p-4">
+  <summary class="text-sm font-extrabold text-forest-900 cursor-pointer select-none">
+    + Valoración basal opcional (para seguimiento anónimo)
+  </summary>
+  <p class="text-[11px] text-slate-500 mt-1 mb-4">
+    No aparece en la receta del paciente. Se guarda de forma anónima junto al ID <strong id="formRecipeId" class="text-forest-800"></strong> para cruzarlo a las 4 semanas.
+  </p>
+  <div class="grid sm:grid-cols-2 gap-3 text-xs">
+    <div>
+      <label for="baseStress" class="block font-bold mb-1">Nivel de estrés actual (0–10)</label>
+      <input id="baseStress" type="number" min="0" max="10" class="field py-2 text-xs" placeholder="0 = nada, 10 = máximo">
+    </div>
+    <div>
+      <label for="baseWellbeing" class="block font-bold mb-1">Bienestar emocional (0–10)</label>
+      <input id="baseWellbeing" type="number" min="0" max="10" class="field py-2 text-xs" placeholder="0 = muy bajo, 10 = excelente">
+    </div>
+    <div>
+      <label for="baseActivityDays" class="block font-bold mb-1">Días/sem. con ≥30 min de actividad física</label>
+      <input id="baseActivityDays" type="number" min="0" max="7" class="field py-2 text-xs" placeholder="0 a 7 días">
+    </div>
+    <div>
+      <label for="baseBP" class="block font-bold mb-1">Tensión arterial (opcional)</label>
+      <input id="baseBP" type="text" class="field py-2 text-xs" placeholder="Ej. 120/80">
+    </div>
+  </div>
+</details>
+<div class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed"><strong>Recordatorio profesional:</strong> individualiza la recomendación según situación clínica, preferencias, capacidad funcional, accesibilidad, meteorología y posibles riesgos. Esta herramienta no sustituye el juicio clínico.</div>
         </div>
       </div>
       <div class="xl:sticky xl:top-24">
@@ -336,12 +362,19 @@ tailwind.config = {
               <div id="trackingRows"></div>
             </div>
           </div>
-          <div class="mt-6 pt-4 border-t border-slate-200 flex justify-between items-end gap-3"><div><div class="text-[10px] font-bold text-forest-800">Cada paseo cuenta. Disfruta y adapta el ritmo a ti.</div><div class="text-[8px] text-slate-400 mt-1">PEHSU Murcia · Servicio Murciano de Salud</div></div><div class="text-right text-[8px] text-slate-400">Receta de naturaleza</div></div>
+          <div class="mt-6 pt-4 border-t border-slate-200 flex justify-between items-end gap-3"><div><div class="text-[10px] font-bold text-forest-800">Cada paseo cuenta. Disfruta y adapta el ritmo a ti.</div><div class="text-[8px] text-slate-400 mt-1">PEHSU Murcia · Servicio Murciano de Salud</div></div><div class="text-right text-[8px] text-slate-400">ID Seguimiento: <strong id="pvRecipeId" class="text-forest-800"></strong></div></div>
         </div>
         <div class="no-print grid sm:grid-cols-3 gap-3 mt-4">
           <button id="downloadPdf" class="rounded-xl bg-forest-900 hover:bg-forest-700 text-white py-3 px-3 text-xs font-extrabold transition">↓ Descargar PDF</button>
           <button id="printRecipe" class="rounded-xl border border-forest-800 text-forest-900 hover:bg-white py-3 px-3 text-xs font-extrabold transition">Imprimir receta</button>
           <button id="copyClinical" class="rounded-xl bg-sms hover:bg-sky-800 text-white py-3 px-3 text-xs font-extrabold transition">Copiar para HCE</button>
+          <div class="no-print flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-sage-200/80 text-xs">
+  <button id="newRecipe" class="font-bold text-slate-600 hover:text-forest-900">↻ Nueva receta (limpiar)</button>
+  <div class="flex items-center gap-3">
+    <span id="savedCount" class="text-[11px] text-slate-500">0 registros locales</span>
+    <button id="exportCsv" class="font-extrabold text-forest-800 hover:underline">↓ Exportar registro anónimo (.csv)</button>
+  </div>
+</div>
         </div>
         <p class="no-print text-[10px] text-slate-500 mt-3 leading-relaxed">La receta se genera localmente en este navegador. No se envía ni almacena en ningún servidor. Gestiona el NHC conforme a las políticas de seguridad y protección de datos de tu centro.</p>
       </div>
@@ -375,14 +408,91 @@ tailwind.config = {
   </div>
 </footer>
 <div id="toast" class="toast fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] bg-forest-950 text-white rounded-full px-5 py-3 shadow-2xl text-sm font-bold">✓ Resumen copiado al portapapeles</div>
-
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+
+  // PEGA AQUÍ EL ENLACE DE TU MICROSOFT FORMS DE SEGUIMIENTO A LAS 4 SEMANAS
+  const FORMS_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdH37WQx3wKWsgULR3Q319e4F5pB-3jQNRb_VqYBDOk9UhJsg/viewform?usp=header';
+  const STORAGE_KEY = 'pehsu_recetas_anonimas_v1';
+
   const fields = ['nhc','prescriber','place','activity','duration','frequency','notes'];
   const today = new Date();
   $('pvDate').textContent = today.toLocaleDateString('es-ES',{day:'2-digit',month:'long',year:'numeric'});
   $('trackingRows').innerHTML = Array.from({length:4},(_,i)=>`<div class="grid grid-cols-[58px_repeat(7,1fr)] items-center gap-1 px-2 py-2 border-t border-slate-100"><div class="text-[10px] font-bold text-slate-600">Semana ${i+1}</div>${Array.from({length:7},()=>'<div class="week-cell"></div>').join('')}</div>`).join('');
+
+  // 1. Generador de ID anónimo (Ej. RN-2026-482A)
+  function generateRecipeId() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return `RN-${today.getFullYear()}-${code}`;
+  }
+  let currentRecipeId = generateRecipeId();
+  function syncIdUI() {
+    $('pvRecipeId').textContent = currentRecipeId;
+    if ($('formRecipeId')) $('formRecipeId').textContent = currentRecipeId;
+  }
+  syncIdUI();
+
+  // 2. Gestión de registro local anónimo (localStorage)
+  function getStoredRecords() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+    catch { return []; }
+  }
+  function updateCountUI() {
+    const n = getStoredRecords().length;
+    if ($('savedCount')) $('savedCount').textContent = `${n} ${n === 1 ? 'registro local' : 'registros locales'}`;
+  }
+  updateCountUI();
+
+  function saveAnonymousRecord(d) {
+    const records = getStoredRecords();
+    const row = {
+      ID_Receta: d.recipeId,
+      Fecha: d.date,
+      Espacio: d.place,
+      Actividad: d.activity,
+      Duracion: d.duration,
+      Frecuencia: d.frequency,
+      Objetivos: d.objectives.join(' | ') || 'No especificados',
+      Estres_Basal: $('baseStress')?.value || '',
+      Bienestar_Basal: $('baseWellbeing')?.value || '',
+      ActFisica_Dias: $('baseActivityDays')?.value || '',
+      TA_Basal: $('baseBP')?.value.trim() || ''
+    };
+    // Si el mismo ID ya se guardó (ej. pulsó Imprimir y luego PDF), actualiza en vez de duplicar
+    const idx = records.findIndex(r => r.ID_Receta === d.recipeId);
+    if (idx >= 0) records[idx] = row;
+    else records.push(row);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    updateCountUI();
+  }
+
+  // Exportar CSV compatible con Excel en español (UTF-8 BOM + separador ';')
+  $('exportCsv').addEventListener('click', () => {
+    const records = getStoredRecords();
+    if (!records.length) { showToast('Aún no hay recetas registradas en este navegador.'); return; }
+    const headers = Object.keys(records[0]);
+    const escape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [headers.join(';'), ...records.map(r => headers.map(h => escape(r[h])).join(';'))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Registro_Prescripciones_Anonimo_${today.toISOString().slice(0,10)}.csv`;
+    a.click();
+    showToast('✓ Archivo CSV anónimo descargado');
+  });
+
+  // Limpiar formulario para el siguiente paciente
+  $('newRecipe').addEventListener('click', () => {
+    [...fields, 'baseStress', 'baseWellbeing', 'baseActivityDays', 'baseBP'].forEach(id => { if ($(id)) $(id).value = ''; });
+    document.querySelectorAll('#objectives input').forEach(x => x.checked = false);
+    currentRecipeId = generateRecipeId();
+    syncIdUI();
+    updatePreview();
+    showToast('✓ Formulario listo para nueva receta');
+  });
 
   function selectedObjectives(){return [...document.querySelectorAll('#objectives input:checked')].map(x=>x.value);}
   function updatePreview(){
@@ -412,6 +522,7 @@ tailwind.config = {
 
   function getData(){
     return {
+      recipeId: currentRecipeId,
       nhc:$('nhc').value.trim()||'No especificado',
       prescriber:$('prescriber').value.trim()||'No especificado',
       objectives:selectedObjectives(),
@@ -424,7 +535,7 @@ tailwind.config = {
     };
   }
   function clinicalText(d){
-    return `PRESCRIPCIÓN DE NATURALEZA — PEHSU MURCIA / SERVICIO MURCIANO DE SALUD\nFecha: ${d.date}\nCódigo de paciente / NHC: ${d.nhc}\nCódigo / Nombre prescriptor: ${d.prescriber}\n\nOBJETIVOS TERAPÉUTICOS:\n${d.objectives.length?d.objectives.map(x=>'• '+x).join('\n'):'No especificados'}\n\nPILARES DE LA PRESCRIPCIÓN:\n1. Lugar para la actividad: ${d.place}\n2. Tipo de actividad: ${d.activity}\n3. Duración: ${d.duration}\n4. Frecuencia: ${d.frequency}\n\nOBSERVACIONES / RECOMENDACIONES:\n${d.notes}\n\nSeguimiento: registro personal durante 4 semanas (lunes a domingo).\nRecomendación individualizada. Adaptar a situación clínica, capacidad, accesibilidad y condiciones ambientales.`;
+    return `PRESCRIPCIÓN DE NATURALEZA — PEHSU MURCIA / SERVICIO MURCIANO DE SALUD\nID Seguimiento: ${d.recipeId}\nFecha: ${d.date}\nCódigo de paciente / NHC: ${d.nhc}\nCódigo / Nombre prescriptor: ${d.prescriber}\n\nOBJETIVOS TERAPÉUTICOS:\n${d.objectives.length?d.objectives.map(x=>'• '+x).join('\n'):'No especificados'}\n\nPILARES DE LA PRESCRIPCIÓN:\n1. Lugar para la actividad: ${d.place}\n2. Tipo de actividad: ${d.activity}\n3. Duración: ${d.duration}\n4. Frecuencia: ${d.frequency}\n\nOBSERVACIONES / RECOMENDACIONES:\n${d.notes}\n\nSeguimiento: registro personal durante 4 semanas (lunes a domingo).`;
   }
   function showToast(message){
     $('toast').textContent=message; $('toast').classList.add('show');
@@ -433,13 +544,19 @@ tailwind.config = {
   $('copyClinical').addEventListener('click',async()=>{
     const text=clinicalText(getData());
     try{await navigator.clipboard.writeText(text);showToast('✓ Resumen copiado para la historia clínica');}
-    catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');showToast('✓ Resumen copiado para la historia clínica');}catch(err){showToast('No se pudo copiar. Comprueba los permisos del navegador.');}t.remove();}
+    catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');showToast('✓ Resumen copiado para la historia clínica');}catch(err){showToast('No se pudo copiar.');}t.remove();}
   });
-  $('printRecipe').addEventListener('click',()=>window.print());
+  $('printRecipe').addEventListener('click',()=>{
+    saveAnonymousRecord(getData());
+    window.print();
+  });
 
   $('downloadPdf').addEventListener('click',()=>{
-    if(!window.jspdf || !window.jspdf.jsPDF){showToast('No se ha podido cargar jsPDF. Comprueba tu conexión.');return;}
-    const d=getData(), {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    if(!window.jspdf || !window.jspdf.jsPDF){showToast('No se ha podido cargar jsPDF.');return;}
+    const d=getData();
+    saveAnonymousRecord(d); // Guarda automáticamente la fila anónima
+
+    const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
     const pageW=210, margin=16, usable=pageW-margin*2;
     const green=[24,83,68], pale=[234,241,233], muted=[93,112,103], ink=[32,56,47];
     let y=18;
@@ -455,42 +572,37 @@ tailwind.config = {
       const logoImg = document.querySelector('img[src="logo-pehsu.jpeg"]');
       if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
         const canvas = document.createElement('canvas');
-        canvas.width = logoImg.naturalWidth;
-        canvas.height = logoImg.naturalHeight;
+        canvas.width = logoImg.naturalWidth; canvas.height = logoImg.naturalHeight;
         canvas.getContext('2d').drawImage(logoImg, 0, 0);
-        const logoData = canvas.toDataURL('image/jpeg', 0.95);
-        const logoH = 18;
-        const logoW = (logoImg.naturalWidth / logoImg.naturalHeight) * logoH;
-        doc.addImage(logoData, 'JPEG', pageW - margin - logoW, y - 3, logoW, logoH);
+        const logoH = 18, logoW = (logoImg.naturalWidth / logoImg.naturalHeight) * logoH;
+        doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', pageW - margin - logoW, y - 3, logoW, logoH);
       }
-    } catch (e) {
-      console.warn('No se pudo incrustar el logo en el PDF:', e);
-    }
+    } catch (e) {}
 
     y+=23;line(y);y+=8;
 
-    // Datos de NHC, Prescriptor y Fecha
-    const col1=margin, col2=margin+62, col3=margin+138;
+    // Datos de Prescriptor, NHC y Fecha
+    const col1=margin, col2=margin+68, col3=margin+138;
     doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...muted);
-    doc.text('CÓDIGO / NHC',col1,y);
-    doc.text('CÓDIGO / NOMBRE PRESCRIPTOR',col2,y);
+    doc.text('PRESCRIPTOR/A',col1,y);
+    doc.text('CÓDIGO / NHC',col2,y);
     doc.text('FECHA',col3,y);
 
     doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);
-    const nhcLines=doc.splitTextToSize(d.nhc,56);
-    const prescLines=doc.splitTextToSize(d.prescriber,70);
-    doc.text(nhcLines,col1,y+5.5);
-    doc.text(prescLines,col2,y+5.5);
+    const prescLines=doc.splitTextToSize(d.prescriber,62);
+    const nhcLines=doc.splitTextToSize(d.nhc,62);
+    doc.text(prescLines,col1,y+5.5);
+    doc.text(nhcLines,col2,y+5.5);
     doc.setFont('helvetica','normal');
     doc.text(d.date,col3,y+5.5);
-    y += Math.max(nhcLines.length, prescLines.length)*4.5 + 11;
+    y += Math.max(nhcLines.length, prescLines.length)*4.5 + 10;
 
     // Objetivos
     doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...green);doc.text('OBJETIVOS DE SALUD',margin,y);y+=5;
     const objLines=wrap(d.objectives.length?d.objectives.map(x=>'• '+x).join('\n'):'No especificados',usable,8);
     doc.setTextColor(...ink);doc.text(objLines,margin,y);y+=objLines.length*4+6;
 
-    // Pilares (con altura sincronizada para 02 y 03)
+    // Pilares
     const drawCard=(title,val,x,yy,w,fixedH)=>{
       const lines=wrap(val,w-10,9);
       const h=fixedH || Math.max(18,11+lines.length*4.2);
@@ -499,12 +611,9 @@ tailwind.config = {
       doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...ink);doc.text(lines,x+5,yy+10);
       return h;
     };
-
     y += drawCard('01 · LUGAR PARA LA ACTIVIDAD',d.place,margin,y,usable) + 3;
     const halfW=usable/2-3;
-    const h2=Math.max(18,11+wrap(d.activity,halfW-10,9).length*4.2);
-    const h3=Math.max(18,11+wrap(d.duration,halfW-10,9).length*4.2);
-    const row23H=Math.max(h2,h3);
+    const row23H=Math.max(Math.max(18,11+wrap(d.activity,halfW-10,9).length*4.2), Math.max(18,11+wrap(d.duration,halfW-10,9).length*4.2));
     drawCard('02 · TIPO DE ACTIVIDAD',d.activity,margin,y,halfW,row23H);
     drawCard('03 · DURACIÓN',d.duration,margin+halfW+6,y,halfW,row23H);
     y += row23H + 3;
@@ -512,23 +621,36 @@ tailwind.config = {
 
     // Observaciones
     doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...green);doc.text('OBSERVACIONES / RECOMENDACIONES',margin,y);y+=5;
-    const noteLines=wrap(d.notes,usable,8);doc.setFont('helvetica','normal');doc.setTextColor(...ink);doc.text(noteLines,margin,y);y+=noteLines.length*4+8;
+    const noteLines=wrap(d.notes,usable,8);doc.setFont('helvetica','normal');doc.setTextColor(...ink);doc.text(noteLines,margin,y);y+=noteLines.length*4+7;
 
     // Seguimiento
     doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...green);doc.text('MI SEGUIMIENTO · Marca cada día que realices la actividad',margin,y);y+=5;
-    const labelW=24, cellW=(usable-labelW)/7, rowH=10;
+    const labelW=24, cellW=(usable-labelW)/7, rowH=9;
     doc.setFillColor(...pale);doc.rect(margin,y,usable,rowH,'F');
-    doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(...green);doc.text('Semana',margin+2,y+6.5);
-    ['L','M','X','J','V','S','D'].forEach((v,i)=>doc.text(v,margin+labelW+i*cellW+cellW/2,y+6.5,{align:'center'}));
+    doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(...green);doc.text('Semana',margin+2,y+6);
+    ['L','M','X','J','V','S','D'].forEach((v,i)=>doc.text(v,margin+labelW+i*cellW+cellW/2,y+6,{align:'center'}));
     y+=rowH;
-    for(let w=1;w<=4;w++){doc.setDrawColor(190,205,194);doc.rect(margin,y,usable,rowH);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...ink);doc.text('Semana '+w,margin+2,y+6.5);for(let i=0;i<7;i++)doc.rect(margin+labelW+i*cellW+cellW/2-1.5,y+3.5,3,3);y+=rowH;}
-    y+=9;doc.setDrawColor(210,220,212);doc.line(margin,y,pageW-margin,y);y+=6;
-    doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...green);doc.text('Cada paseo cuenta. Disfruta y adapta el ritmo a ti.',margin,y);
-    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...muted);doc.text('PEHSU Murcia · Servicio Murciano de Salud',margin,y+5);
+    for(let w=1;w<=4;w++){doc.setDrawColor(190,205,194);doc.rect(margin,y,usable,rowH);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...ink);doc.text('Semana '+w,margin+2,y+6);for(let i=0;i<7;i++)doc.rect(margin+labelW+i*cellW+cellW/2-1.5,y+3,3,3);y+=rowH;}
+
+    // Pie con Código QR de seguimiento a las 4 semanas
+    y+=7;doc.setDrawColor(210,220,212);doc.line(margin,y,pageW-margin,y);y+=5;
+    doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...green);
+    doc.text('Seguimiento a las 4 semanas',margin,y+3);
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...ink);
+    doc.text(`Escanea el código QR para valorar tu experiencia. Tu código anónimo es: ${d.recipeId}`,margin,y+8.5);
+    doc.setFontSize(7);doc.setTextColor(...muted);
+    doc.text('Cada paseo cuenta. Disfruta y adapta el ritmo a ti. · PEHSU Murcia (SMS)',margin,y+15);
+
+    if (window.QRious) {
+      try {
+        const qr = new QRious({ value: FORMS_URL, size: 150, level: 'M' });
+        doc.addImage(qr.toDataURL('image/png'), 'PNG', pageW - margin - 20, y - 1, 20, 20);
+      } catch (e) {}
+    }
 
     const safeNHC=(d.nhc==='No especificado'?'Sin_NHC':d.nhc).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,50);
     doc.save(`Receta_Naturaleza_${safeNHC}.pdf`);
-    showToast('✓ PDF generado correctamente');
+    showToast('✓ PDF generado y registro anónimo guardado');
   });
 })();
 </script>
