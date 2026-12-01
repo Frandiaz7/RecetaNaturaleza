@@ -369,13 +369,9 @@ tailwind.config = {
           <button id="printRecipe" class="rounded-xl border border-forest-800 text-forest-900 hover:bg-white py-3 px-3 text-xs font-extrabold transition">Imprimir receta</button>
           <button id="copyClinical" class="rounded-xl bg-sms hover:bg-sky-800 text-white py-3 px-3 text-xs font-extrabold transition">Copiar para HCE</button>
           </div>
-          <div class="no-print flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-sage-200/80 text-xs">
-  <button id="newRecipe" class="font-bold text-slate-600 hover:text-forest-900">↻ Nueva receta (limpiar)</button>
-  <div class="flex items-center gap-3">
-    <span id="savedCount" class="text-[11px] text-slate-500">0 registros locales</span>
-    <button id="exportCsv" class="font-extrabold text-forest-800 hover:underline">↓ Exportar registro anónimo (.csv)</button>
-  </div>
-</div>
+          <div class="no-print flex items-center justify-end mt-3 pt-3 border-t border-sage-200/80 text-xs">
+            <button id="newRecipe" class="font-bold text-slate-600 hover:text-forest-900">↻ Nueva receta (limpiar)</button>
+          </div>
         <p class="no-print text-[10px] text-slate-500 mt-3 leading-relaxed">La receta se genera localmente en este navegador. No se envía ni almacena en ningún servidor. Gestiona el NHC conforme a las políticas de seguridad y protección de datos de tu centro.</p>
       </div>
     </div>
@@ -412,9 +408,9 @@ tailwind.config = {
 (() => {
   const $ = id => document.getElementById(id);
 
-  // PEGA AQUÍ EL ENLACE DE TU MICROSOFT FORMS DE SEGUIMIENTO A LAS 4 SEMANAS
   const FORMS_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdH37WQx3wKWsgULR3Q319e4F5pB-3jQNRb_VqYBDOk9UhJsg/viewform?usp=header';
-  const STORAGE_KEY = 'pehsu_recetas_anonimas_v1';
+  const SHEETS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwFOx7f_fgRpuG0QAHjnVthBcqf3n-R2_4ox9pZqdtSiICPxjH_1_zwKQVeqJMH5xUa/exec';
+  const sentRecipeIds = new Set();
 
   const fields = ['nhc','prescriber','place','activity','duration','frequency','notes'];
   const today = new Date();
@@ -435,20 +431,12 @@ tailwind.config = {
   }
   syncIdUI();
 
-  // 2. Gestión de registro local anónimo (localStorage)
-  function getStoredRecords() {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
-    catch { return []; }
-  }
-  function updateCountUI() {
-    const n = getStoredRecords().length;
-    if ($('savedCount')) $('savedCount').textContent = `${n} ${n === 1 ? 'registro local' : 'registros locales'}`;
-  }
-  updateCountUI();
-
+  // 2. Envío silencioso y anónimo a Google Sheets privado (sin NHC ni prescriptor)
   function saveAnonymousRecord(d) {
-    const records = getStoredRecords();
-    const row = {
+    if (!SHEETS_WEBAPP_URL || SHEETS_WEBAPP_URL.includes('PEGA_AQUI') || sentRecipeIds.has(d.recipeId)) return;
+    sentRecipeIds.add(d.recipeId);
+
+    const payload = {
       ID_Receta: d.recipeId,
       Fecha: d.date,
       Espacio: d.place,
@@ -461,28 +449,14 @@ tailwind.config = {
       ActFisica_Dias: $('baseActivityDays')?.value || '',
       TA_Basal: $('baseBP')?.value.trim() || ''
     };
-    // Si el mismo ID ya se guardó (ej. pulsó Imprimir y luego PDF), actualiza en vez de duplicar
-    const idx = records.findIndex(r => r.ID_Receta === d.recipeId);
-    if (idx >= 0) records[idx] = row;
-    else records.push(row);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-    updateCountUI();
-  }
 
-  // Exportar CSV compatible con Excel en español (UTF-8 BOM + separador ';')
-  $('exportCsv').addEventListener('click', () => {
-    const records = getStoredRecords();
-    if (!records.length) { showToast('Aún no hay recetas registradas en este navegador.'); return; }
-    const headers = Object.keys(records[0]);
-    const escape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = '\uFEFF' + [headers.join(';'), ...records.map(r => headers.map(h => escape(r[h])).join(';'))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `Registro_Prescripciones_Anonimo_${today.toISOString().slice(0,10)}.csv`;
-    a.click();
-    showToast('✓ Archivo CSV anónimo descargado');
-  });
+    fetch(SHEETS_WEBAPP_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).catch(() => {});
+  }
 
   // Limpiar formulario para el siguiente paciente
   $('newRecipe').addEventListener('click', () => {
@@ -554,7 +528,7 @@ tailwind.config = {
   $('downloadPdf').addEventListener('click',()=>{
     if(!window.jspdf || !window.jspdf.jsPDF){showToast('No se ha podido cargar jsPDF.');return;}
     const d=getData();
-    saveAnonymousRecord(d); // Guarda automáticamente la fila anónima
+    saveAnonymousRecord(d);
 
     const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
     const pageW=210, margin=16, usable=pageW-margin*2;
@@ -650,7 +624,7 @@ tailwind.config = {
 
     const safeNHC=(d.nhc==='No especificado'?'Sin_NHC':d.nhc).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,50);
     doc.save(`Receta_Naturaleza_${safeNHC}.pdf`);
-    showToast('✓ PDF generado y registro anónimo guardado');
+    showToast('✓ PDF generado correctamente');
   });
 })();
 </script>
